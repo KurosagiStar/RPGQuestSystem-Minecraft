@@ -70,6 +70,7 @@ public class RPGQuestEngine {
         event.enqueueWork(() -> {
             NetworkHandler.register();
             QuestConfig.loadConfig();
+            ElytraBackSlotBridge.register();
         });
     }
 
