@@ -215,8 +215,34 @@ public class QuestEventListener {
         if (victim.getLastHurtByMob() instanceof ServerPlayer sp) {
             return sp;
         }
+        if (victim.getKillCredit() instanceof ServerPlayer sp) {
+            return sp;
+        }
 
+        // 5. Daño sin atacante (espinas/reflejo de mods, DoT): último jugador que lo golpeó en 60 s
+        LastHit lh = LAST_PLAYER_HIT.remove(victim.getUUID());
+        if (lh != null && victim.level().getGameTime() - lh.tick <= 1200L
+                && victim.getServer() != null) {
+            return victim.getServer().getPlayerList().getPlayer(lh.player);
+        }
         return null;
+    }
+
+    private record LastHit(java.util.UUID player, long tick) {}
+    private static final java.util.Map<java.util.UUID, LastHit> LAST_PLAYER_HIT = new java.util.concurrent.ConcurrentHashMap<>();
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onAnyHurtTrackPlayer(net.minecraftforge.event.entity.living.LivingHurtEvent event) {
+        LivingEntity victim = event.getEntity();
+        if (victim.level().isClientSide || victim instanceof net.minecraft.world.entity.player.Player) return;
+        net.minecraft.world.damagesource.DamageSource src = event.getSource();
+        ServerPlayer sp = null;
+        if (src.getEntity() instanceof ServerPlayer p) sp = p;
+        else if (src.getDirectEntity() instanceof net.minecraft.world.entity.projectile.Projectile proj
+                && proj.getOwner() instanceof ServerPlayer p) sp = p;
+        if (sp == null) return;
+        if (LAST_PLAYER_HIT.size() > 4096) LAST_PLAYER_HIT.clear();
+        LAST_PLAYER_HIT.put(victim.getUUID(), new LastHit(sp.getUUID(), victim.level().getGameTime()));
     }
 
     @SubscribeEvent
